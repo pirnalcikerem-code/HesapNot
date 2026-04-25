@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Hesap Not</title>
+
+<style>
+body{
+  font-family: Arial;
+  text-align:center;
+  margin:0;
+  background:white;
+}
+
+h1{font-size:40px;margin-top:20px;}
+h2{font-size:26px;}
+
+button{
+  background:red;
+  color:black;
+  border:none;
+  padding:14px 25px;
+  margin:8px;
+  width:240px;
+  font-size:17px;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+button:hover{
+  background:darkred;
+  color:white;
+}
+
+input{
+  padding:10px;
+  margin:6px;
+  width:220px;
+  border:2px solid black;
+}
+
+.hidden{display:none;}
+
+#backBtn{
+  position:fixed;
+  top:10px;
+  left:10px;
+  width:120px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Hesap Not</h1>
+<button id="backBtn" class="hidden" onclick="back()">⬅ Geri</button>
+
+<!-- OKUL -->
+<div id="level">
+  <h2>Okul Türü</h2>
+  <button onclick="go('level');selectLevel('ortaokul')">Ortaokul</button>
+  <button onclick="go('level');selectLevel('lise')">Lise</button>
+</div>
+
+<!-- SINIF -->
+<div id="classSelect" class="hidden">
+  <h2>Sınıf Seç</h2>
+  <div id="classes"></div>
+</div>
+
+<!-- LİSE TİP -->
+<div id="schoolType" class="hidden">
+  <h2>Lise Türü</h2>
+  <button onclick="go('schoolType');selectSchoolType('anadolu')">Anadolu</button>
+  <button onclick="go('schoolType');selectSchoolType('meslek')">Meslek</button>
+  <button onclick="go('schoolType');selectSchoolType('imamhatip')">İmam Hatip</button>
+</div>
+
+<!-- DERS -->
+<div id="lessonSelect" class="hidden">
+  <h2>Ders Seç</h2>
+  <div id="lessons"></div>
+
+  <h3>Seçmeli Ders</h3>
+  <input id="electiveInput" oninput="searchElective()" placeholder="Ders yaz...">
+  <div id="electiveResults"></div>
+
+  <button onclick="addElective()">Ekle</button>
+
+  <p id="electivesList"></p>
+</div>
+
+<!-- PROJE -->
+<div id="projectBox" class="hidden">
+  <h2>Proje aldın mı?</h2>
+  <button onclick="openInputs(true)">Evet</button>
+  <button onclick="openInputs(false)">Hayır</button>
+</div>
+
+<!-- NOT -->
+<div id="inputs" class="hidden">
+  <h2>Not Girişi</h2>
+  <div id="inputArea"></div>
+  <button onclick="calculate()">Hesapla</button>
+  <h2 id="result"></h2>
+</div>
+
+<script>
+
+let okulTuru="",sinif="",okulTipi="";
+let currentLesson="";
+let selectedElective="";
+let electives=[];
+
+/* GERİ */
+let stack=[];
+
+function go(id){
+  stack.push(id);
+  document.getElementById(id).classList.add("hidden");
+  document.getElementById("backBtn").classList.remove("hidden");
+}
+
+function back(){
+  if(stack.length===0){
+    location.reload();
+    return;
+  }
+
+  let prev=stack.pop();
+
+  document.querySelectorAll("div").forEach(d=>d.classList.add("hidden"));
+  document.getElementById(prev).classList.remove("hidden");
+}
+
+/* OKUL */
+function selectLevel(t){
+  okulTuru=t;
+
+  document.getElementById("level").classList.add("hidden");
+
+  let div=document.getElementById("classes");
+  div.innerHTML="";
+
+  let list=t==="ortaokul"?[5,6,7,8]:[9,10,11,12];
+
+  list.forEach(s=>{
+    let b=document.createElement("button");
+    b.innerText=s+". Sınıf";
+
+    b.onclick=()=>{
+      sinif=s;
+      document.getElementById("classSelect").classList.add("hidden");
+
+      if(okulTuru==="lise"){
+        document.getElementById("schoolType").classList.remove("hidden");
+      }else{
+        showLessons();
+      }
+    };
+
+    div.appendChild(b);
+  });
+
+  document.getElementById("classSelect").classList.remove("hidden");
+}
+
+/* LİSE */
+function selectSchoolType(t){
+  okulTipi=t;
+  document.getElementById("schoolType").classList.add("hidden");
+  showLessons();
+}
+
+/* DERS */
+function showLessons(){
+  document.getElementById("lessonSelect").classList.remove("hidden");
+
+  let div=document.getElementById("lessons");
+  div.innerHTML="";
+
+  getLessons().forEach(d=>{
+    let b=document.createElement("button");
+    b.innerText=d;
+    b.onclick=()=>selectLesson(d);
+    div.appendChild(b);
+  });
+}
+
+/* DERSLER */
+function getLessons(){
+
+  let core=[
+    "Türkçe","Edebiyat","Matematik","Fizik","Kimya","Biyoloji",
+    "Tarih","Coğrafya","İngilizce","Din Kültürü","Beden"
+  ];
+
+  let extra=[];
+
+  if(okulTipi==="meslek") extra=["Atölye","Teknik Çizim"];
+  if(okulTipi==="imamhatip") extra=["Kur'an","Arapça","Siyer"];
+  if(sinif===9) extra=extra.concat(["Astronomi","Sağlık ve Trafik"]);
+
+  let list=core.concat(extra);
+
+  if(okulTipi==="anadolu"){
+    list=list.filter(d=>!["Kur'an","Arapça","Siyer"].includes(d));
+  }
+
+  return list;
+}
+
+/* DERS */
+function selectLesson(d){
+  currentLesson=d;
+
+  document.getElementById("lessonSelect").classList.add("hidden");
+  document.getElementById("projectBox").classList.remove("hidden");
+}
+
+/* PROJE + NOT */
+function openInputs(hasProject){
+
+  document.getElementById("projectBox").classList.add("hidden");
+  document.getElementById("inputs").classList.remove("hidden");
+
+  let div=document.getElementById("inputArea");
+  div.innerHTML="";
+
+  // ✔ 2 yazılı
+  div.innerHTML+=`<input class="n" placeholder="Yazılı 1">`;
+  div.innerHTML+=`<input class="n" placeholder="Yazılı 2">`;
+
+  // ✔ performans
+  if(okulTuru==="lise"){
+    div.innerHTML+=`<input class="n" placeholder="Performans">`;
+  }
+
+  // ✔ proje
+  if(hasProject){
+    div.innerHTML+=`<input class="n" placeholder="Proje">`;
+  }
+
+  // ✔ DİL DERSLERİ → 2 konuşma + 2 dinleme
+  if(isLanguage(currentLesson)){
+
+    div.innerHTML+=`<input class="n" placeholder="Konuşma 1">`;
+    div.innerHTML+=`<input class="n" placeholder="Konuşma 2">`;
+
+    div.innerHTML+=`<input class="n" placeholder="Dinleme 1">`;
+    div.innerHTML+=`<input class="n" placeholder="Dinleme 2">`;
+  }
+}
+
+/* DİL KONTROL */
+function isLanguage(d){
+  return ["Türkçe","Edebiyat","İngilizce","Almanca","Fransızca","Arapça"]
+  .some(x=>d.includes(x));
+}
+
+/* HESAP */
+function calculate(){
+
+  let inputs=document.querySelectorAll(".n");
+
+  let t=0,s=0;
+
+  inputs.forEach(i=>{
+    if(i.value){
+      t+=Number(i.value);
+      s++;
+    }
+  });
+
+  document.getElementById("result").innerText=
+    s ? "Ortalama: "+(t/s).toFixed(2) : "Not girilmedi";
+}
+
+/* SEÇMELİ */
+const electivePool=[
+  "Astronomi ve Uzay",
+  "Yazılım Geliştirme",
+  "Web Tasarımı",
+  "Robotik",
+  "Psikoloji",
+  "Sosyoloji",
+  "Drama",
+  "Girişimcilik",
+  "İleri Matematik",
+  "Tiyatro",
+  "Satranç"
+];
+
+function searchElective(){
+  let val=document.getElementById("electiveInput").value.toLowerCase();
+  let box=document.getElementById("electiveResults");
+
+  box.innerHTML="";
+  if(!val) return;
+
+  electivePool
+  .filter(d=>d.toLowerCase().includes(val))
+  .forEach(d=>{
+    let b=document.createElement("button");
+    b.innerText=d;
+
+    b.onclick=()=>{
+      selectedElective=d;
+      document.getElementById("electiveInput").value=d;
+      box.innerHTML="";
+    };
+
+    box.appendChild(b);
+  });
+}
+
+function addElective(){
+  if(!selectedElective) return;
+
+  electives.push(selectedElective);
+
+  document.getElementById("electivesList").innerText=
+    "Seçmeli: "+electives.join(", ");
+
+  selectedElective="";
+  document.getElementById("electiveInput").value="";
+}
+
+</script>
+
+</body>
+</html>
